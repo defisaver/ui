@@ -11,6 +11,11 @@ import { mergeExternal } from '../../internal/mergeExternal';
 
 export type PanelSize = 's' | 'm';
 
+// The panel's color scheme. `default` is the recessed surfaceShade panel the
+// library shipped with; `standout` is Figma's lighter fill + brighter border,
+// for panels that need to read as raised off the page rather than cut into it.
+export type PanelVariant = 'default' | 'standout';
+
 // Set once on <Panel>; header, title, body and footer read it so consumers
 // configure everything (size, collapse) in one place instead of wiring props
 // through the tree. The chevron toggle renders inside PanelHeader — the
@@ -18,6 +23,10 @@ export type PanelSize = 's' | 'm';
 // with any header content, title or not.
 interface PanelContextValue {
   size: PanelSize;
+  // Read by header and footer, not just the root: their dividers are part of
+  // the same color scheme, and a divider picked for one fill reads wrong on
+  // the other (see headerDividerVariantStyle / footerDividerVariantStyle).
+  variant: PanelVariant;
   collapsible: boolean;
   collapsed: boolean;
   onToggle: () => void;
@@ -28,6 +37,7 @@ interface PanelContextValue {
 
 const PanelContext = createContext<PanelContextValue>({
   size: 'm',
+  variant: 'default',
   collapsible: false,
   collapsed: false,
   onToggle: () => { },
@@ -46,16 +56,40 @@ const collapseMs = '200ms';
 
 const styles = stylex.create({
   panel: {
-    borderColor: colors.surfaceBorder,
     borderRadius: radius.px12,
     borderStyle: 'solid',
-    borderWidth: '0.5px',
     overflow: 'hidden',
-    backgroundColor: colors.surfaceShade,
     display: 'flex',
     flexDirection: 'column',
     width: '100%',
   },
+  // Fill + border travel together — the border is only legible against the
+  // fill it was picked for, so neither is ever set without the other.
+  panelDefault: {
+    borderColor: colors.surfaceBorder,
+    borderWidth: '0.5px',
+    backgroundColor: colors.surfaceShade,
+  },
+  // 1px, not the 0.5px hairline the default panel uses: Figma specs the
+  // standout border at a full pixel, which is also the width the header's
+  // `calc(radius.px12 - 1px)` corner math already assumes.
+  panelStandout: {
+    borderColor: colors.surfaceStandoutBorder,
+    borderWidth: '1px',
+    backgroundColor: colors.surface,
+  },
+  // The header divider and the footer's top border, colored per variant: both
+  // sit on the panel fill, and surfaceBorder is *darker* than the standout
+  // fill, so keeping it there would draw a seam instead of a division. Split
+  // per edge rather than one object setting both — a shared object would emit
+  // a border-top-color on the header and a border-bottom-color on the footer,
+  // neither of which has a border on that side, leaving a dead declaration to
+  // collide with a consumer override. Width stays the 0.5px hairline in both
+  // variants: these divide content, where the panel's border encloses it.
+  headerDividerDefault: { borderBottomColor: colors.surfaceBorder },
+  headerDividerStandout: { borderBottomColor: colors.surfaceStandoutBorder },
+  footerDividerDefault: { borderTopColor: colors.surfaceBorder },
+  footerDividerStandout: { borderTopColor: colors.surfaceStandoutBorder },
   header: {
     gap: space.px8,
     transition: {
@@ -70,7 +104,6 @@ const styles = stylex.create({
     paddingInlineStart: space.px12,
     // Anchor for the absolutely-positioned collapse toggle.
     position: 'relative',
-    borderBottomColor: colors.surfaceBorder,
     borderBottomStyle: 'solid',
     // The divider only separates the header from content below it. When the
     // header is the last child (e.g. a collapsed panel) it would stack against
@@ -234,12 +267,26 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     display: 'flex',
     justifyContent: 'space-between',
-    borderTopColor: colors.surfaceBorder,
     borderTopStyle: 'solid',
     borderTopWidth: '0.5px',
     minHeight: '36px',
   },
 });
+
+const panelVariantStyle = {
+  default: styles.panelDefault,
+  standout: styles.panelStandout,
+} as const;
+
+const headerDividerVariantStyle = {
+  default: styles.headerDividerDefault,
+  standout: styles.headerDividerStandout,
+} as const;
+
+const footerDividerVariantStyle = {
+  default: styles.footerDividerDefault,
+  standout: styles.footerDividerStandout,
+} as const;
 
 interface PanelSectionProps extends ComponentPropsWithoutRef<'div'> {
   children: ReactNode;
@@ -274,6 +321,7 @@ interface ControlledCollapseProps {
 type PanelRootProps = Omit<ComponentPropsWithoutRef<'div'>, 'onToggle'> & {
   children: ReactNode;
   size?: PanelSize;
+  variant?: PanelVariant;
 } & (UncontrolledCollapseProps | ControlledCollapseProps);
 
 // Private to Panel — a visual detail of the component, not a public icon.
@@ -302,6 +350,7 @@ export const Panel = forwardRef<HTMLDivElement, PanelRootProps>(({
   style,
   children,
   size = 'm',
+  variant = 'default',
   collapsible = false,
   defaultCollapsed,
   collapsed: controlledCollapsed,
@@ -315,18 +364,27 @@ export const Panel = forwardRef<HTMLDivElement, PanelRootProps>(({
   const isControlled = controlledCollapsed !== undefined;
   const context = useMemo(() => ({
     size,
+    variant,
     collapsible: isControlled || collapsible || defaultCollapsed !== undefined,
     collapsed: isControlled ? controlledCollapsed : ownCollapsed,
     onToggle: onToggle ?? toggleOwn,
     labelId,
   }), [
-    size, isControlled, collapsible, defaultCollapsed,
+    size, variant, isControlled, collapsible, defaultCollapsed,
     controlledCollapsed, ownCollapsed, onToggle, toggleOwn, labelId,
   ]);
 
   return (
     <PanelContext.Provider value={context}>
-      <div ref={ref} {...rest} {...mergeExternal(stylex.props(styles.panel), className, style)}>
+      <div
+        ref={ref}
+        {...rest}
+        {...mergeExternal(
+          stylex.props(styles.panel, panelVariantStyle[variant]),
+          className,
+          style,
+        )}
+      >
         {children}
       </div>
     </PanelContext.Provider>
@@ -338,7 +396,7 @@ export const PanelHeader = forwardRef<HTMLDivElement, PanelSectionProps>(({
   className, style, children, ...rest
 }, ref) => {
   const {
-    size, collapsible, collapsed, onToggle, labelId,
+    size, variant, collapsible, collapsed, onToggle, labelId,
   } = useContext(PanelContext);
   return (
     <div
@@ -349,6 +407,10 @@ export const PanelHeader = forwardRef<HTMLDivElement, PanelSectionProps>(({
           styles.header,
           size === 'm' ? styles.headerM : styles.headerS,
           collapsible && (size === 'm' ? styles.headerCollapsibleM : styles.headerCollapsibleS),
+          // Before headerCollapsed: StyleX resolves by argument order, so the
+          // variant sets the divider's resting color while the collapse still
+          // owns the fade to transparent.
+          headerDividerVariantStyle[variant],
           collapsed && styles.headerCollapsed,
         ),
         className,
@@ -425,11 +487,19 @@ export const PanelFooter = forwardRef<HTMLDivElement, PanelSectionProps>(({
   // etc.) operate on the hidden body, so the footer folds in sync with it.
   // Its top border rides on the inner content div, where the fold clips it
   // away only as the row closes completely.
-  const { collapsed } = useContext(PanelContext);
+  const { variant, collapsed } = useContext(PanelContext);
   return (
     <div {...stylex.props(styles.fold, collapsed && styles.foldCollapsed)}>
       <div {...stylex.props(styles.foldSpacer)}>
-        <div ref={ref} {...rest} {...mergeExternal(stylex.props(styles.footer), className, style)}>
+        <div
+          ref={ref}
+          {...rest}
+          {...mergeExternal(
+            stylex.props(styles.footer, footerDividerVariantStyle[variant]),
+            className,
+            style,
+          )}
+        >
           {children}
         </div>
       </div>

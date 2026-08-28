@@ -3,9 +3,16 @@ import type { Preview } from '@storybook/react-vite';
 const preview: Preview = {
   parameters: {
     backgrounds: {
-      // App page background (--bg-color-primary in defisaver-app)
+      // The page the components sit on. Literal hex rather than the colors
+      // tokens: StyleX vars resolve to var(--x) at runtime, which Storybook's
+      // background picker can't paint with.
       options: {
-        app: { name: 'App', value: '#1F272E' },
+        // surfaceShadeStrong / --color-blue-gray-900 in defisaver-app.
+        app: { name: 'App', value: '#151A1E' },
+        // surface / --color-blue-gray-850. The standout panel is filled with
+        // this exact value, so it's the case where a panel disappears into
+        // the page — kept selectable to check that on purpose.
+        surface: { name: 'Surface', value: '#1F272E' },
         light: { name: 'Light', value: '#FFFFFF' },
       },
     },

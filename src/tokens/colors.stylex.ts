@@ -14,6 +14,10 @@ export const colors = stylex.defineVars({
   // so they read against both the page background and panel interiors
   surfaceBorder: '#252F37',
   surfaceShadeBorder: '#1F272E',
+  // Figma --2-panel-panel-border-standout. The standout panel is filled with
+  // `surface`, against which surfaceBorder reads as a dark seam rather than an
+  // edge — so the border steps up with the background it encloses.
+  surfaceStandoutBorder: '#2D3943',
   // Containers: smaller blocks that sit on surfaces. Values match the app's
   // container palette (blue-gray 750/720/820).
   container: '#33414C',

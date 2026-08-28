@@ -5,7 +5,7 @@ import { expect, waitFor } from 'storybook/test';
 import {
   Panel, PanelHeader, PanelTitle, PanelBody, PanelFooter,
 } from './Panel';
-import type { PanelSize } from './Panel';
+import type { PanelSize, PanelVariant } from './Panel';
 import './Panel.stories.css';
 
 // Storybook's args typing intersects Panel's controlled/uncontrolled prop
@@ -15,6 +15,7 @@ type PanelStoryProps = {
   children: ReactNode;
   className?: string;
   size?: PanelSize;
+  variant?: PanelVariant;
   collapsible?: boolean;
   defaultCollapsed?: boolean;
   collapsed?: boolean;
@@ -27,6 +28,7 @@ const meta = {
   component: PanelStory,
   argTypes: {
     size: { control: 'radio', options: ['s', 'm'] },
+    variant: { control: 'radio', options: ['default', 'standout'] },
   },
   // Panels are width:100% — constrain stories to a realistic column so
   // proportions match how panels sit in the app.
@@ -362,6 +364,62 @@ export const CustomizedHeader: Story = {
 };
 
 // Everything side by side for quick human eyeballing against Figma.
+// The lighter fill with the brighter 1px border. Header divider and footer
+// border follow the variant — surfaceBorder is darker than this fill, so
+// leaving them behind would read as a seam.
+export const Standout: Story = {
+  args: {
+    variant: 'standout',
+    children: (
+      <>
+        <PanelHeader>
+          <PanelTitle>Standout panel</PanelTitle>
+        </PanelHeader>
+        {body}
+        <PanelFooter>
+          <span>Footer left</span>
+          <span>Footer right</span>
+        </PanelFooter>
+      </>
+    ),
+  },
+};
+
+// Side by side, so the fill and border steps are legible against each other.
+export const Variants: Story = {
+  args: { children: null },
+  render: () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Default</PanelTitle>
+        </PanelHeader>
+        {body}
+        <PanelFooter>
+          <span>Footer left</span>
+          <span>Footer right</span>
+        </PanelFooter>
+      </Panel>
+      <Panel variant="standout">
+        <PanelHeader>
+          <PanelTitle>Standout</PanelTitle>
+        </PanelHeader>
+        {body}
+        <PanelFooter>
+          <span>Footer left</span>
+          <span>Footer right</span>
+        </PanelFooter>
+      </Panel>
+      <Panel variant="standout" size="s" collapsible>
+        <PanelHeader>
+          <PanelTitle>Standout, size S, collapsible</PanelTitle>
+        </PanelHeader>
+        {body}
+      </Panel>
+    </div>
+  ),
+};
+
 export const Gallery: Story = {
   args: { children: null },
   render: () => (

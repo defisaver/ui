@@ -31,6 +31,38 @@ describe('Panel', () => {
     expect(panel.classList.length).toBeGreaterThan(1);
   });
 
+  it('styles the panel, header divider and footer border from the variant', () => {
+    const renderPanel = (variant?: 'default' | 'standout') => {
+      const { container } = render(
+        <Panel variant={variant}>
+          <PanelHeader>
+            <PanelTitle>Title</PanelTitle>
+          </PanelHeader>
+          <PanelBody>Content</PanelBody>
+          <PanelFooter>Footer</PanelFooter>
+        </Panel>,
+      );
+      const panel = container.firstElementChild as HTMLElement;
+      return {
+        panel: panel.className,
+        header: (panel.firstElementChild as HTMLElement).className,
+        footer: screen.getAllByText('Footer').at(-1)!.className,
+      };
+    };
+
+    const fallback = renderPanel();
+    const explicit = renderPanel('default');
+    const standout = renderPanel('standout');
+
+    // Omitting the prop is the default variant, so existing panels are untouched.
+    expect(fallback).toEqual(explicit);
+    // All three surfaces move together — a variant that only repainted the
+    // root would leave the dividers picked for the other fill.
+    expect(standout.panel).not.toEqual(explicit.panel);
+    expect(standout.header).not.toEqual(explicit.header);
+    expect(standout.footer).not.toEqual(explicit.footer);
+  });
+
   it('sizes the collapse chevron from the Panel size', () => {
     const { container: small } = render(
       <Panel size="s" collapsible>
